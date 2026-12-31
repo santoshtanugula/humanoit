@@ -1,6 +1,7 @@
 import {createGarment} from './wardrobe.js'
 import {draftShirt} from './dress-shirt.js'
 import {draftJacket} from './suit-jacket.js'
+import {draftTie} from './necktie.js'
 
 // Library garments cut to the measurements of their wearer. The result is
 // a normal sewn layer, open to pattern, fabric and region edits.
@@ -14,6 +15,7 @@ const worsted={shader:'fineWoven',color:'#2a3144',roughness:.92,yarnPitch:.43,we
   weaveNormalStrength:.4,dyeVariation:.22,specularStrength:.18,fiberNap:.13}
 const frontCanvas={physical:{weight:285,bend:91,warp:98,weft:97,shear:90,damping:51}}
 const canvas={physical:{weight:290,bend:96,warp:100,weft:100,shear:100}}
+const silk={shader:'satin',color:'#511222',roughness:.5}
 const presets={
   dressShirt:{
     baseCoverage:'top',draft:draftShirt,
@@ -24,6 +26,12 @@ const presets={
     draft:draftJacket,
     regions:{whole:{material:worsted,physical:{weight:270,bend:72,warp:96,weft:94,shear:78,damping:48}},
       frontLeft:frontCanvas,frontRight:frontCanvas,collar:canvas,buttons:{material:{color:'#1b1a1c',roughness:.34}}}
+  },
+  // Silk folded over a wool lining, with more body than a single layer.
+  necktie:{
+    draft:draftTie,
+    regions:{whole:{material:silk,physical:{weight:340,bend:78,warp:96,weft:96,shear:80,damping:55}},
+      knot:{physical:{weight:60,bend:100,warp:100,weft:100,shear:100}}}
   }
 }
 

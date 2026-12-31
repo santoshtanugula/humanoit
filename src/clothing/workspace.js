@@ -343,7 +343,7 @@ export function clothingWorkspace(ctx){
     for(const item of items){
       const r=records.get(item.id)
       if(!r?.instance.group.visible)continue
-      if(item.visible&&(!r.instance.coversShirt||item.pattern?.jacket))continue
+      if(item.visible&&(!r.instance.coversShirt||item.pattern?.jacket||item.pattern?.tie))continue
       r.instance.stopInteraction?.()
       r.instance.group.visible=false
     }

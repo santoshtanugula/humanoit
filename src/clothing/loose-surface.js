@@ -1,9 +1,10 @@
 import {buttonMesh,placeButtons} from './pattern-buttons.js'
 import {layerTree} from './cloth-contact.js'
-import {clearCovered,clearFolds,clearSkin,clearTurned,coverKnit,easeCollar,easePush,fitSleeveEnd,jacketCanvas,
+import {clearCovered,clearFolds,clearSkin,clearTurned,coverKnit,easeCollar,easePush,evenPush,fitSleeveEnd,jacketCanvas,
   limitLift,neighbours,partTrees,placketMargin,pressUnder,refinedParts,sleeveEnds} from './loose-cover.js'
 import {weld} from './pattern-weld.js'
 import {shoulderJoins} from './jacket-shading.js'
+import {layTip,spreadCollar} from './tie-collar.js'
 
 const surfaces=new WeakMap()
 const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i])
@@ -137,7 +138,11 @@ export function displayMesh(cloth,pattern){
   const shell={positions:output,indices:refined},coverId={}
   const layerNormals=new Float32Array(output.length)
   let cached,dirty,torso,side,links,split,open,tuck,collar,cuffs,placket,ends,sewnTo,held,last,canvas
-  let support
+  let support,free,shirt,trunkFaces,visible,flat
+  // Buttons of a shirt out of sight behind its tie.
+  const behind=new Set()
+  // Trousers or a skirt that the tip of a tie can reach.
+  let lap=[]
   function collisionTree(){
     if(!cached)cached=layerTree(shell)
     else if(dirty)cached.refit()
@@ -154,7 +159,11 @@ export function displayMesh(cloth,pattern){
     }
     sample(source,3,output)
     for(const key of ['strain','damage','contact'])sample(cloth[key],1,attrs[key])
-    if(tree)clearBody(tree,parts)
+    if(tree){
+      const knot=pattern.tie?output.slice():null
+      clearBody(tree,parts)
+      if(knot)for(let i=0;i<shared;i++)if(panel(i)==='knot')output.set(knot.subarray(3*i,3*i+3),3*i)
+    }
     const waistbands=pattern.shirt&&tree?layers.filter(layer=>layer.waistband):[]
     const tucked=waistbands.length?tuckInto(waistbands,output,torso??=torsoFaces(),parts?.trunk??tree):null
     const before=pattern.jacket&&layers.length?output.slice():null
@@ -184,8 +193,8 @@ export function displayMesh(cloth,pattern){
         links??=neighbours(pattern,edges,refined)
         ends??=sleeveEnds(links,split.of.map((on,i)=>on===2?half(i):0))
         for(const shirt of shirts){
-          const inner=surfaces.get(shirt),bands=inner.wrists(),gap=Math.max(.003,shirt.thickness+cloth.thickness)+.001
-          ends.forEach((sleeve,i)=>fitSleeveEnd(output,sleeve,inner.loose(),bands[i],gap))
+          const inner=surfaces.get(shirt),bands=inner.wrists?.(),gap=Math.max(.003,shirt.thickness+cloth.thickness)+.001
+          if(bands)ends.forEach((sleeve,i)=>fitSleeveEnd(output,sleeve,inner.loose(),bands[i],gap))
         }
         before.set(output)
         clearSkin(output,split.of,parts??{trunk:tree},.0058,collars())
@@ -198,11 +207,12 @@ export function displayMesh(cloth,pattern){
         clearCovered(output,split.of,inner.trees(),Math.max(.002,l.thickness+cloth.thickness)+.0008,collars(),half)
       }
     }
+    if(pattern.tie)layers=wearTie(layers)
     // The nearest face of a rolled knit can be the inside of its turn.
     // Locate the outer fold from the jacket instead, including on the arms.
     const bulky=before&&tree&&layers.some(l=>l.pullover)
     const near=pattern.shirt?layers.filter(l=>!l.waistband):bulky?layers.filter(l=>!l.pullover):layers
-    clearInnerLayers(near,output,cloth.thickness,refined,layerNormals,pattern.shirt||pattern.jacket?tree:null,pattern.jacket)
+    clearInnerLayers(near,output,cloth.thickness,refined,layerNormals,pattern.shirt||pattern.jacket||pattern.tie?tree:null,pattern.jacket)
     if(before){
       links??=neighbours(pattern,edges,refined)
       split??=parting()
@@ -241,6 +251,7 @@ export function displayMesh(cloth,pattern){
       }
     }
     tuck=tucked;open=null
+    if(pattern.shirt){free=output.slice();behind.clear()}
     finish(tucked)
     if(before)last.output=output.slice()
   }
@@ -285,6 +296,96 @@ export function displayMesh(cloth,pattern){
     }
     return list.map(l=>Uint32Array.from(l))
   }
+  // The drawn faces of a shirt without its collar.
+  function chest(){
+    if(!trunkFaces){
+      const list=[]
+      for(const {id,start,count} of pattern.groups)if(!id.startsWith('collar'))for(let i=4*start;i<4*(start+count);i++)list.push(refined[i])
+      trunkFaces=Uint32Array.from(list)
+    }
+    return drawnTree({positions:output,indices:trunkFaces})
+  }
+  // The tail of a shirt crumples inside the waistband. Nothing lies on it.
+  const tucked=face=>!!tuck?.(trunkFaces[face])
+  // Open the collar beside the knot of a tie. Start from its own shape again
+  // each time the tie moves.
+  function part(lay){
+    if(!free)return
+    output.set(free);open=null;dirty=true
+    links??=neighbours(pattern,edges,refined)
+    spreadCollar(output,i=>panel(i)==='collar',lay(),links,chest())
+  }
+  // Cloth lies flat over the buttons. Leave those out, as in a waistband.
+  function button(tie){
+    const tree=chest()
+    behind.clear()
+    for(const {index} of pattern.buttons??[]){
+      const p=output.subarray(3*index,3*index+3)
+      if(!tree.closest(...p,.01))continue
+      const [x,y,z]=[tree.nx*.06,tree.ny*.06,tree.nz*.06]
+      if(tie.sweep(p[0]+x,p[1]+y,p[2]+z,-x,-y,-z,0)<1)behind.add(index)
+    }
+    finish(unseen)
+    surface.onSettle?.()
+  }
+  const unseen=i=>behind.has(i)||!!tuck?.(i)
+  // The collar of the shirt goes over the band and around the knot, and both
+  // blades lie on its front.
+  function wearTie(layers){
+    lap=layers.filter(l=>l.waistband&&surfaces.has(l))
+    shirt=layers.map(l=>surfaces.get(l)).findLast(l=>l?.part)
+    links??=neighbours(pattern,edges,refined)
+    if(!shirt){
+      layBlades([26,6])
+      return layers.filter(l=>!lap.includes(l))
+    }
+    shirt.part(()=>{
+      layBlades([26,6])
+      const front=pattern.groups.filter(g=>g.id==='knot'||g.id==='blade')
+        .flatMap(({start,count})=>Array.from(refined.subarray(4*start,4*(start+count))))
+      return {marks:pattern.knot,positions:output,tree:drawnTree({positions:output,indices:Uint32Array.from(front)})}
+    })
+    dirty=true
+    shirt.button(collisionTree())
+    return layers.filter(l=>surfaces.get(l)!==shirt&&!lap.includes(l))
+  }
+  function layBlades(rounds){
+    const tree=shirt?.chest(),blades=Uint8Array.from({length:shared},(_,i)=>+/^(blade|tail)$/.test(panel(i)))
+    if(tree)for(const passes of rounds){
+      const before=output.slice()
+      for(let i=0;i<shared;i++){
+        const id=panel(i),k=3*i,margin=id==='tail'?.003:.0058
+        if(!blades[i])continue
+        for(let pass=0;pass<3;pass++){
+          if(!tree.closest(output[k],output[k+1],output[k+2],.05)||shirt.tucked(tree.face))break
+          const gap=tree.dx*tree.nx+tree.dy*tree.ny+tree.dz*tree.nz
+          if(gap>=margin)break
+          const depth=margin-gap
+          output[k]+=tree.nx*depth;output[k+1]+=tree.ny*depth;output[k+2]+=tree.nz*depth
+        }
+      }
+      easePush(before,output,links,passes)
+    }
+    if(lap.length){
+      const trees=lap.map(drawnTree)
+      flat??=sample(pattern.flat,2)
+      for(const [id,margin] of [['tail',.003],['blade',.006]]){
+        const ids=Array.from({length:shared},(_,i)=>i).filter(i=>panel(i)===id)
+        for(let pass=0;pass<2;pass++)layTip(output,ids,flat,trees,margin)
+      }
+    }
+  }
+  // What a tie lies on: the shirt, or the body where the shirt is tucked in or
+  // folds over the waistband and faces up or down.
+  function below(shirt,body){
+    const cloth=shirt.chest()
+    return {closest(...at){
+      const skin=!!body?.closest(...at),on=cloth.closest(...at)&&!shirt.tucked(cloth.face)&&
+        (!skin||cloth.nx*body.nx+cloth.ny*body.ny+cloth.nz*body.nz>.8)?cloth:skin?body:null
+      if(on)for(const key of ['dx','dy','dz','nx','ny','nz'])this[key]=on[key]
+      return !!on
+    }}
+  }
   // Lie flat under a coat. Start from the free shape each time it moves.
   function settle(cover,skin,saved){
     if(open)output.set(open)
@@ -299,15 +400,23 @@ export function displayMesh(cloth,pattern){
       held.thickness===cloth.thickness&&same(coat,held.coat)){
       output.set(held.output)
       dirty=true
-      finish(saved?i=>tuck?.(i)||held.under[i]:held.hidden)
+      finish(saved?i=>unseen(i)||held.under[i]:held.hidden)
       return surface.onSettle?.()
     }
-    split??=parting()
-    const under=pressUnder(output,split.of,cover,skin,cloth.thickness,links,collars(),cuffs,placket)
+    split??=parting();links??=neighbours(pattern,edges,refined)
+    if(shirt)skin={trunk:below(shirt,skin.trunk),arms:null}
+    let under=pressUnder(output,split.of,cover,skin,cloth.thickness,links,collars(),cuffs,placket,!!pattern.tie)
     dirty=true
-    const before=tuck
+    if(pattern.tie){
+      evenPush(open,output,links,()=>false,60)
+      layBlades([8])
+      // What keeps the tip off a lap can lift it out through the coat again.
+      const before=output.slice()
+      under=pressUnder(output,split.of,cover,skin,cloth.thickness,links,collars(),cuffs,placket,true)
+      evenPush(before,output,links,()=>false,4)
+    }
     held={open,coverId:cover.coverId,opaque:cover.opaque,thickness:cloth.thickness,coat:coat.slice(),
-      output:output.slice(),hidden:i=>before?.(i)||under[i],under}
+      output:output.slice(),hidden:i=>unseen(i)||under[i],under}
     finish(held.hidden)
     surface.onSettle?.()
     return held
@@ -315,6 +424,8 @@ export function displayMesh(cloth,pattern){
   // The faces to draw. Leave out cloth that lies on the skin below a coat.
   function showing(out){
     out.set(surface.indices)
+    // The collar of a shirt covers the band of a tie.
+    if(shirt)for(const {id,start,count} of pattern.groups)if(id==='band')out.fill(refined[4*start],4*start,4*(start+count))
     if(!open||!held?.opaque)return out
     for(let k=0;k<refined.length;k+=3)
       if(held.under[refined[k]]===2&&held.under[refined[k+1]]===2&&held.under[refined[k+2]]===2)out[k+1]=out[k+2]=out[k]
@@ -324,8 +435,14 @@ export function displayMesh(cloth,pattern){
   // the spine and the arm bones there, except where a visible face needs it.
   // Its folds would otherwise span the armpit, where a coat lifts away.
   function hide(body,joints){
-    if(!open||!held?.opaque)return
     const joint=name=>Array.from({length:3},(_,i)=>joints[3*body.jointNames.indexOf(name)+i])
+    // The band of a tie goes into the neck when a shirt covers it.
+    if(shirt){
+      const neck=joint('neck_01')
+      for(let i=0;i<shared;i++)if(panel(i)==='band')output.set(neck,3*i)
+      expand(rendered,3)
+    }
+    if(!open||!held?.opaque)return
     const arm=side=>['upperarm','lowerarm','hand'].map(name=>joint(name+side))
     const bones={trunk:[joint('pelvis'),joint('neck_01')],left:arm('_l'),right:arm('_r')}
     const keep=new Uint8Array(shared)
@@ -359,7 +476,14 @@ export function displayMesh(cloth,pattern){
     }
     expand(rendered,3)
   }
-  const trees=()=>({...partTrees(split.all),cuffs}),loose=()=>open??output
+  // The band of a tie lies inside the collar of the shirt, which already keeps
+  // a coat off it. Clearing it again would pull the neck of the coat down.
+  function trees(){
+    if(shirt&&!visible)visible=Uint32Array.from(pattern.groups.filter(g=>g.id!=='band')
+      .flatMap(({start,count})=>Array.from(refined.subarray(4*start,4*(start+count)))))
+    return shirt?{trunk:drawnTree({positions:output,indices:visible})}:{...partTrees(split.all),cuffs}
+  }
+  const loose=()=>open??output
   function torsoFaces(){
     const faces=[],tops=[]
     for(const {id,start,count} of pattern.groups)if(/^(front|back|placket)/.test(id)){
@@ -412,7 +536,8 @@ export function displayMesh(cloth,pattern){
   }
   const grain=pattern.grain?sample(pattern.grain,3):null
   const surface={attrs,uv,grain,indices:append(folds.indices),topology:append(refined),sync,collisionTree,loose,
-    ...(pattern.shirt&&{settle,trees,wrists,showing,hide,settled:id=>held?.coverId===id})}
+    ...((pattern.shirt||pattern.tie)&&{settle,trees,showing,hide,settled:id=>held?.coverId===id}),
+    ...(pattern.shirt&&{wrists,part,button,chest,tucked})}
   if(pattern.jacket){
     links=neighbours(pattern,edges,refined)
     surface.shoulderJoins=shoulderJoins(pattern,edges,links.of)

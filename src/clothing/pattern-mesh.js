@@ -5,6 +5,7 @@ import {gatherSeams} from './pattern-gathers.js'
 import {joinSleeves} from './pattern-sleeve.js'
 import {finishTrousers} from './trousers.js'
 import {jacketClearance,jacketFolds} from './suit-jacket.js'
+import {knotMarks,tieClearance,tiedCloth} from './necktie.js'
 import {stitchedEdges} from './topstitch.js'
 import {bindButtons} from './pattern-buttons.js'
 import {armClearance,finishShirt} from './dress-shirt.js'
@@ -266,8 +267,10 @@ export function meshPattern(pattern,options={}){
   const topstitch=pattern.shirt||pattern.jacket?[]:null
   const folds=pattern.jacket&&options.frame?.joints&&options.body?jacketFolds(pattern,options.body,options.frame):null,turned=[]
   if(folds)tackPoints.push(...folds.marks)
+  const knot=pattern.tie?knotMarks(pattern):null
+  if(knot)tackPoints.push(...knot)
   const pinnedElastic=new Set()
-  const positions=[],rest=[],uv=[],indices=[],pins=new Set(),elastic=[],groups=[],panelIds=[]
+  const flat=pattern.tie?[]:null,positions=[],rest=[],uv=[],indices=[],pins=new Set(),elastic=[],groups=[],panelIds=[]
   for(const [index,panel] of pattern.panels.entries()){
     const offset=positions.length/3,points=[],edges=refs.get(panel.id)
     for(const edge of edges){
@@ -317,6 +320,8 @@ export function meshPattern(pattern,options={}){
       return (pt.x-a.x-t*x)**2+(pt.y-a.y-t*y)**2
     })))
     for(const pt of points){
+      if(knot&&tiedCloth(pattern,panel,pt))pins.add(panelIds.length)
+      flat?.push(.001*(pt.x-panel.layout.x),.001*(pt.y-panel.layout.y))
       if(topstitch)topstitch.push(trim ? .001*inset(pt):1)
       const {x,y,z,u,v}=project(pt)
       positions.push(x,y,z);rest.push(u,v);panelIds.push(index)
@@ -366,6 +371,12 @@ export function meshPattern(pattern,options={}){
     mesh.jacket=mesh.armRoom=true
     mesh.turned=Uint8Array.from(turned)
     finishShirt(mesh,{body,frame})
+  }
+  if(pattern.tie&&frame?.joints&&body){
+    frame={...frame,positions:tieClearance(body,frame)}
+    mesh.tie=true
+    mesh.flat=Float32Array.from(flat)
+    mesh.knot=knot.map(p=>vertices.get(p))
   }
   mesh.anchors=attachAnchors(mesh,body,frame,options.frame)
   return mesh

@@ -5,6 +5,7 @@ import {armPanel} from './pattern-sleeve.js'
 import {trouserSettings} from './trousers.js'
 import {shirtSettings} from './shirt-settings.js'
 import {jacketSettings} from './jacket-settings.js'
+import {tieSettings} from './tie-settings.js'
 import {copyButtons,validateButtons} from './pattern-buttons.js'
 import {attachmentPoints,copyTacks,validateTacks} from './pattern-tacks.js'
 export {meshPattern} from './pattern-mesh.js'
@@ -162,7 +163,7 @@ function crosses(a,b,c,d){
 }
 export function validatePattern(pattern){
   const bad=msg=>{throw new Error(msg)}
-  if(pattern?.jacket&&(pattern.shirt||pattern.trousers))bad('Choose a single cut for this pattern.')
+  if((pattern?.jacket||pattern?.tie)&&(pattern.shirt||pattern.trousers||pattern.jacket&&pattern.tie))bad('Choose a single cut for this pattern.')
   if(!Array.isArray(pattern?.panels)||!pattern.panels.length||pattern.panels.length>64)bad('A pattern needs 1–64 panels.')
   const sizes=new Map()
   for(const panel of pattern.panels){
@@ -259,6 +260,7 @@ export function normalizePattern(value,kind='skirt',strict=false){
     if(pattern.kind==='custom'&&value.trousers)pattern.trousers=trouserSettings(value.trousers)
     if(pattern.kind==='custom'&&value.shirt)pattern.shirt=shirtSettings(value.shirt)
     if(pattern.kind==='custom'&&value.jacket)pattern.jacket=jacketSettings(value.jacket)
+    if(pattern.kind==='custom'&&value.tie)pattern.tie=tieSettings(value.tie)
     if(value.tacks?.length)pattern.tacks=copyTacks(value.tacks)
     if(value.buttons?.length&&!value.pleats)pattern.buttons=copyButtons(value.buttons)
     if(pattern.kind==='skirt'&&value.block==='knife')pattern.block='knife'

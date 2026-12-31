@@ -56,3 +56,12 @@ test('the suit jacket goes over a shirt and swaps with other coats',()=>{
   addGarmentPreset(reverse,'dressShirt',{body,frame})
   assert.deepEqual(reverse.wardrobe.items.map(i=>[i.preset,i.visible]),[['suitJacket',true],['dressShirt',true]])
 })
+
+test('the tie goes between the shirt and the jacket, whatever comes first',()=>{
+  const {body,frame}=dressForm()
+  for(const order of [['dressShirt','suitJacket','necktie'],['necktie','suitJacket','dressShirt']]){
+    const state={look:{},wardrobe:createWardrobe()}
+    for(const id of order)addGarmentPreset(state,id,{body,frame})
+    assert.deepEqual(state.wardrobe.items.map(i=>[i.preset,i.visible]),[['suitJacket',true],['necktie',true],['dressShirt',true]])
+  }
+})

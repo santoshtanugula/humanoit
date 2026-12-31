@@ -2,6 +2,7 @@ import {armPanel,sleeveLayout} from './pattern-sleeve.js'
 import {trouserLayout} from './trousers.js'
 import {shirtLayout} from './dress-shirt.js'
 import {jacketLayout} from './suit-jacket.js'
+import {tieLayout} from './necktie.js'
 import {followLap,constrainLap} from './seated-pleats.js'
 import {Matrix4,Vector3} from 'three'
 import {bodyColliders} from './cloth-contact.js'
@@ -131,7 +132,8 @@ export function arrangement(pattern,{body,frame,item,layer=0}={}){
   }
   const trousers=custom&&pattern.trousers&&frame?.joints&&body?trouserLayout(pattern,body,frame,fit):null
   const shirt=custom&&pattern.shirt&&frame?.joints&&body?shirtLayout(pattern,body,frame,fit,sections):
-    custom&&pattern.jacket&&frame?.joints&&body?jacketLayout(pattern,body,frame,fit,sections):null
+    custom&&pattern.jacket&&frame?.joints&&body?jacketLayout(pattern,body,frame,fit,sections):
+    custom&&pattern.tie&&frame?.joints&&body?tieLayout(pattern,body,frame,fit,sections):null
   function panelLayout(panel){
     const wrap=trousers?.(panel)??shirt?.(panel)
     const points=panel.points
@@ -228,7 +230,10 @@ export function attachAnchors(mesh,body,frame,skin=frame){
   // The horizontal wrap misses some concave armhole and shoulder features.
   // Resolve those before pinning so a contact projection cannot stretch the
   // entire panel against an anchor buried underneath the surface.
+  const knot=mesh.knot?.at(-1)*3,tied=k=>!!mesh.knot&&mesh.groups[mesh.panelIds[k/3]].id==='knot'
   for(let k=0;k<x.length;k+=3){
+    // The back of a knot sinks in at the throat. Lifting it would fold it up.
+    if(tied(k))continue
     // Lapels and the leaf of a collar need another layer of cloth below them.
     const room=.004+.0027*(mesh.turned?.[k/3]||0)
     for(let pass=0;pass<6;pass++){
@@ -241,8 +246,9 @@ export function attachAnchors(mesh,body,frame,skin=frame){
   }
   if(mesh.lap)constrainLap(mesh,tree)
   for(const id of mesh.pins){
-    const k=3*id
-    if(!tree.closest(x[k],x[k+1],x[k+2],Infinity,null))continue
+    // The knot of a tie moves in one piece, with the skin behind it.
+    const k=3*id,near=mesh.knot&&mesh.groups[mesh.panelIds[id]].id!=='band'?knot:k
+    if(!tree.closest(x[near],x[near+1],x[near+2],Infinity,null))continue
     const j=tree.face,a=t[j],b=t[j+1],c=t[j+2]
     const w=[1-tree.u-tree.v,tree.u,tree.v]
     const q=skin.positions,delta=new Vector3().fromArray(x,k)

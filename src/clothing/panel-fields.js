@@ -5,7 +5,9 @@ import {setPleats} from './pleated-skirt.js'
 import {draftShirt} from './dress-shirt.js'
 import {shirtFits,shirtRanges} from './shirt-settings.js'
 import {draftJacket} from './suit-jacket.js'
+import {draftTie} from './necktie.js'
 import {jacketFits,jacketRanges} from './jacket-settings.js'
+import {tieFits,tieRanges} from './tie-settings.js'
 import {draftTrousers,trouserFits,trouserRanges} from './trousers.js'
 import {normalizePattern,validateGathers} from './pattern.js'
 // Bind against the active document at each read. A save replaces the checkpoint
@@ -316,6 +318,9 @@ export function garmentFields(ctx,item,key,active){
       labels:{chestEase:'Chest ease',waistEase:'Waist ease',sleeveEase:'Sleeve ease',length:'Length adjustment',
         sleeveLength:'Sleeve length',lapel:'Lapel width',cuffEase:'Cuff ease'},
       note:'Ease adds room around the whole chest, waist, upper arm or wrist, over the clothes below. Rebake to save the new drape.'
+    }:item.pattern.tie?{kind:'tie',title:'Tie cut',draft:draftTie,fits:tieFits,ranges:tieRanges,
+      labels:{width:'Blade width',length:'Length adjustment',knot:'Knot width',dimple:'Dimple depth'},
+      note:'The tip of the front blade meets the waistband at a length adjustment of 0 mm. Rebake to save the new drape.'
     }:null
     if(key==='whole'&&cut){
       const recut=(patch,phase='commit')=>edit(target=>{

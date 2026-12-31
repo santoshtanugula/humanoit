@@ -11,6 +11,7 @@ import {displayMesh} from '../../src/clothing/loose-surface.js'
 import {shadeShoulders} from '../../src/clothing/jacket-shading.js'
 import {meshPattern} from '../../src/clothing/pattern-mesh.js'
 import {jacketClearance} from '../../src/clothing/suit-jacket.js'
+import {tieClearance} from '../../src/clothing/necktie.js'
 import {softboxRadius} from '../../src/studio/softbox.js'
 const {body,frame}=dressForm()
 const {sin,cos,abs,max,min,PI}=Math
@@ -96,7 +97,7 @@ const sewnLayer=id=>{
 window.sewn=starter.garments.filter(p=>p.sewn).map(p=>p.id)
 window.drapeInput=id=>{
   const {item,pattern}=sewnLayer(id)
-  const skin=pattern.jacket?jacketClearance(stand,hanging):hanging.positions
+  const skin=pattern.jacket?jacketClearance(stand,hanging):pattern.tie?tieClearance(stand,hanging):hanging.positions
   return garmentInput(stand,[skin],[{pattern,item,poses:[pattern.positions]}]).input
 }
 window.setDrape=(id,positions)=>drapes.set(id,positions)
@@ -175,6 +176,12 @@ function lights(scene,r,id){
     key.intensity=2.62;rim.intensity=2.1;fill.intensity=.61
     scene.environmentIntensity=.60
   }
+  // Keep the colour of the silk below its sheen.
+  if(id==='necktie'){
+    key.position.set(-3.9,2.4,1.1)
+    key.intensity=2.7;rim.intensity=1.4;fill.intensity=.5
+    scene.environmentIntensity=.5
+  }
   if(jewelry){
     key.intensity=1.4;rim.intensity=.8;fill.intensity=.27
   }
@@ -219,7 +226,7 @@ function footprint(c,mesh,w,h,r){
 // Azimuth and elevation in degrees. Preserve toe lift and the visible
 // turn of each sole. Show the openings and the inside of hems from above.
 const photo={
-  motoJacket:[-24,7],dressShirt:[-24,6],suitJacket:[-24,6],
+  motoJacket:[-24,7],dressShirt:[-24,6],suitJacket:[-24,6],necktie:[-24,6],
   glasses:[-40,16],beanie:[-42,7],boots:[-54,10],buckles:[-54,10],strider:[-54,10],highTops:[-54,10],
   crossChain:[-8,8],pendant:[-7,8],lockChain:[-9,8],hipChain:[-22,16],eyeletBelt:[-28,11],
   choker:[-25,24],velvetBand:[-27,25],checkShirt:[-27,6],plaidMini:[-35,12],plaidInk:[-35,12],

@@ -32,6 +32,8 @@ export const starter={
     {id:'dressShirt',type:'custom',name:'Dress shirt',slot:'top',sewn:sewnLayers.dressShirt},
     // Cut with room for the shirt. Only the upper button is fastened.
     {id:'suitJacket',type:'custom',name:'Two-button suit jacket',slot:'coat',sewn:sewnLayers.suitJacket},
+    // The collar of a dress shirt opens around its knot.
+    {id:'necktie',type:'custom',name:'Silk tie',slot:'neck',sewn:sewnLayers.necktie},
     ...nightPresets
   ]
 }

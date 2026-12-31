@@ -124,6 +124,8 @@ thumbs/garments/meshTop-side.webp
 thumbs/garments/meshTop.webp
 thumbs/garments/motoJacket-side.webp
 thumbs/garments/motoJacket.webp
+thumbs/garments/necktie-side.webp
+thumbs/garments/necktie.webp
 thumbs/garments/pendant-side.webp
 thumbs/garments/pendant.webp
 thumbs/garments/plaidDress-side.webp

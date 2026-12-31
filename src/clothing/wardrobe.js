@@ -10,7 +10,7 @@ import {garmentTextureRole,rigidShoeMaterial} from './texture-budget.js'
 import {normalizeZfab} from './wardrobe-zfab.js'
 import {fingers,toes} from '../extremities/controls.js'
 import {bandHeightFloor,isBandStack,blankAccessory,readAccessory} from '../content/accessories.js'
-import {damageHold,damageRegions,templates,includedAccessories,jewelry,conflicts,displaces,garmentSlot,layerSlot} from './definitions.js'
+import {damageHold,damageRegions,templates,includedAccessories,jewelry,conflicts,displaces,garmentSlot,layerSlot,layerType} from './definitions.js'
 import {normalizeDamageBake,wardrobeVersion} from './damage-record.js'
 import {storedMap,storedMapIds,wardrobeTextureBudget} from './stored-maps.js'
 
@@ -372,8 +372,8 @@ export function detachHidden({items},item){
 }
 // Place only the new layer beneath existing outer pieces. Never reorder
 // layers the user already arranged, including hidden alternatives.
-const outsideIn=['eyes','hat','neck','collar','belt','ribbon','coat','feet','dress','top','bottom','base','stocking']
-const depthOf=item=>outsideIn.indexOf(layerSlot(item)??item.type)
+const outsideIn=['eyes','hat','neck','collar','belt','ribbon','coat','tie','feet','dress','top','bottom','base','stocking']
+const depthOf=item=>outsideIn.indexOf(layerSlot(item)??layerType(item))
 export function placeNewLayer(wardrobe,item){
   const depth=depthOf(item)
   const index=wardrobe.items.findLastIndex(other=>{

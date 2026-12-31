@@ -685,6 +685,7 @@ export function torsoPose(body,rest,frame,m){
     v.copy(p).applyMatrix4(chest)
     return p.applyMatrix4(hips).lerp(v,t)
   }
+  carry.chest=chest
   if(rest.positions===frame.positions)return carry
   const a=rest.positions,b=frame.positions,cells=new Map(),size=.028*m.scale,limit=(m.joint+30*m.scale)*.001,floor=(m.hipY-120*m.scale)*.001
   const hand=body.regions?.hand,forearm=body.regions?.forearm
@@ -697,7 +698,7 @@ export function torsoPose(body,rest,frame,m){
     cell.p.add(q);cell.d.add(new Vector3(b[i],b[i+1],b[i+2]).sub(carry(q)));cell.n++
   }
   const nodes=[...cells.values()].map(({p,d,n})=>({p:p.divideScalar(n),d:d.divideScalar(n)})),moved=new Vector3()
-  return p=>{
+  const pose=p=>{
     let near=Infinity,sum=0
     for(const q of nodes)near=Math.min(near,q.p.distanceToSquared(p))
     moved.set(0,0,0)
@@ -710,6 +711,8 @@ export function torsoPose(body,rest,frame,m){
     }
     return carry(p).addScaledVector(moved,1/sum)
   }
+  pose.chest=chest
+  return pose
 }
 
 // Close the seams exactly before the cloth is lifted off the skin.

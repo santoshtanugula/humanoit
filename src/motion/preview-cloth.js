@@ -7,6 +7,7 @@ import {patternSurface,measurePattern} from '../clothing/loose.js'
 import {bodyColliders} from '../clothing/cloth-contact.js'
 import {armClearance} from '../clothing/dress-shirt.js'
 import {jacketClearance} from '../clothing/suit-jacket.js'
+import {tieClearance} from '../clothing/necktie.js'
 import {bodyParts} from '../clothing/body-parts.js'
 import {garmentSlot,isPullover,isTop} from '../clothing/definitions.js'
 import {displayMesh} from '../clothing/loose-surface.js'
@@ -22,7 +23,8 @@ export async function patternReference({body,model,items,rebuild},{pattern,item}
   const rotations=model.rotations
   let record=item.drape
   if(record?.key!==key||!samePose(record.rotations,rotations)||record.offsets.length!==base.length/3*8){
-    const surface=pattern.shirt?armClearance(body,model):pattern.jacket?jacketClearance(body,model):model.positions
+    const surface=pattern.shirt?armClearance(body,model):
+      pattern.jacket?jacketClearance(body,model):pattern.tie?tieClearance(body,model):model.positions
     const packet=garmentInput(body,[surface],[{pattern,item,poses:[base]}])
     const {positions}=await settlePattern(packet,undefined,base,progress,rebuild)
     record=packDrape({key,base,rotations},positions)
@@ -43,7 +45,7 @@ export async function previewCloth({body,items,model,rebuild},samples,layouts,pr
     if(item.pattern){
       // A free sleeve has no pins to transport it from the fitting pose.
       // Arrange around the actual arms before NeDO takes its rest lengths.
-      const frame=item.pattern.shirt||item.pattern.jacket?{...model,positions:frames[0],joints:samples[0].joints,rotations:samples[0].rotations}:model
+      const frame=item.pattern.shirt||item.pattern.jacket||item.pattern.tie?{...model,positions:frames[0],joints:samples[0].joints,rotations:samples[0].rotations}:model
       const pattern=meshPattern(item.pattern,{body,frame,item,layer})
       const cloth=patternSurface(pattern,item)
       const display=displayMesh(cloth,pattern)
@@ -60,7 +62,7 @@ export async function previewCloth({body,items,model,rebuild},samples,layouts,pr
         return raw
       })
       parts.push({pattern,cloth,display,item,slots,poses,frame,
-        under:new Set(item.pattern.jacket?[...bottoms,...shells]:bottoms)})
+        under:new Set(item.pattern.jacket||item.pattern.tie?[...bottoms,...shells]:bottoms)})
     }else if(garmentSlot(item.type)==='bottom')bottoms.add(item.id)
     else if(isTop(item)||item.type==='projectGarment'||garmentSlot(item.type)==='dress')shells.add(item.id)
     // Match preview-section's collision layers, including footwear and fitted shells.
@@ -79,13 +81,15 @@ export async function previewCloth({body,items,model,rebuild},samples,layouts,pr
     part.reference=await patternReference({body,model:part.frame,items,rebuild},part,
       value=>progress?.(share*(i+value)/fitted.length))
   }
-  // A jacket keeps room for the shirt below it, in motion as in a still.
-  // Both lie on their own cloth until the display brings them together.
-  const coats=parts.filter(p=>p.pattern.jacket),rest=parts.filter(p=>!p.pattern.jacket)
+  // A jacket or a tie keeps room for the shirt below it, in motion as in a
+  // still.
+  // Each lies on its own cloth until the display brings them together.
+  const room=({pattern})=>pattern.jacket?jacketClearance:pattern.tie?tieClearance:null
+  const coats=parts.filter(room),rest=parts.filter(p=>!room(p))
   const solves=[...(rest.length?[rest]:[]),...coats.map(p=>[p])],runs=[]
   for(const [i,own] of solves.entries()){
-    const skins=own[0].pattern.jacket?samples.map((s,k)=>
-      jacketClearance(body,{...model,positions:frames[k],joints:s.joints,rotations:s.rotations})):frames
+    const clear=room(own[0]),skins=clear?samples.map((s,k)=>
+      clear(body,{...model,positions:frames[k],joints:s.joints,rotations:s.rotations})):frames
     const run=await solveGarments(garmentInput(body,skins,own),undefined,
       value=>progress?.(share+(1-share)*(i+value)/solves.length),rebuild)
     own.forEach((part,j)=>{part.read=(k,out)=>run.read(j,k,out)})
@@ -102,7 +106,7 @@ export async function previewCloth({body,items,model,rebuild},samples,layouts,pr
       settle?.(slots[s.id])
       read(k,cloth.positions)
       measurePattern(cloth,pattern.positions)
-      if(pattern.shirt||pattern.jacket){
+      if(pattern.shirt||pattern.jacket||pattern.tie){
         // Fitted pieces live in the playback layout, outside the NeDO
         // particle list. Include them in the same tuck as the still view.
         const fitted=[]
@@ -116,7 +120,7 @@ export async function previewCloth({body,items,model,rebuild},samples,layouts,pr
       if(settle)s.positions[6+slots[s.id]].set(display.attrs.position)
       layers.push(cloth)
     }
-    // A jacket still moves the shirt below it. Store every layer at the end.
+    // A tie and a jacket still move the shirt below it. Store every layer at the end.
     for(const {display,slots} of parts){
       const slot=slots[s.id]
       display.hide?.(body,s.joints)

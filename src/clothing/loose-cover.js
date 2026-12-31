@@ -316,8 +316,8 @@ export function placketMargin({groups,panelIds,seams,rest2d:p},{of},edges){
 
 // Bring covered cloth inside the coat, but never closer than the skin allows.
 // Returns 1 for the vertices below the coat and 2 for those out of sight.
-export function pressUnder(p,of,{inner:cover,sheets,opaque=true},skin,thickness,links,collar,cuffs,placket){
-  const before=p.slice(),under=new Uint8Array(of.length),room=.003,swing=.1
+export function pressUnder(p,of,{inner:cover,sheets,opaque=true},skin,thickness,links,collar,cuffs,placket,flat=false){
+  const before=p.slice(),under=new Uint8Array(of.length),room=flat?.0045:.003,swing=.1
   const move=(k,t,d)=>{p[k]+=t.nx*d;p[k+1]+=t.ny*d;p[k+2]+=t.nz*d}
   const inside=i=>{
     const k=3*i
@@ -343,12 +343,13 @@ export function pressUnder(p,of,{inner:cover,sheets,opaque=true},skin,thickness,
   }
   // A shirt collar and the coat collar both fold over. Which face is nearest
   // says little there, so look out from the neck for the first sheet instead.
-  // Take the cloth in gradually above the edge of the coat.
-  const look=.05,first=(x,y,z,{nx,ny,nz},look=.05)=>
+  // Take the cloth in gradually above the edge of the coat. A tie hangs free
+  // below the chest, and must not end up between the two fronts.
+  const look=flat?.1:.05,first=(x,y,z,{nx,ny,nz},look=.05)=>
     look*Math.min(...Object.values(sheets).map(s=>s.sweep(x,y,z,nx*look,ny*look,nz*look,0)))
   const tuck=i=>{
     const k=3*i,t=skin.trunk
-    if(!t?.closest(p[k],p[k+1],p[k+2],.06))return
+    if(!t?.closest(p[k],p[k+1],p[k+2],look+.01))return
     const {nx,ny,nz}=t,out=gapOf(t),x=p[k]-t.dx,y=p[k+1]-t.dy,z=p[k+2]-t.dz
     let to=out
     for(const down of [0,.004,.008,.012]){
@@ -359,15 +360,28 @@ export function pressUnder(p,of,{inner:cover,sheets,opaque=true},skin,thickness,
     }
     if(to<out)move(k,{nx,ny,nz},Math.max(to,thickness+.0006)-out)
   }
-  for(let i=0;i<of.length;i++)collar[i]?tuck(i):inside(i)
+  for(let i=0;i<of.length;i++)collar[i]||flat?tuck(i):inside(i)
   easeCollar(before,p,links,collar)
   easePush(before,p,links,3)
   for(let i=0;i<of.length;i++)outside(i)
   // A sheer coat still presses on the shirt, but the fabric and buttons
   // remain visible through it, including in motion.
-  if(opaque)sink()
-  else under.fill(0)
+  if(!opaque)under.fill(0)
+  // A tie shows through the whole V, up to the edge of the fronts. Leave out
+  // only what lies well inside of them.
+  else if(flat)for(let i=0;i<of.length;i++)under[i]&&=deep(i)?2:1
+  else sink()
   return under
+
+  function deep(i){
+    const k=3*i,t=skin.trunk,inset=.03
+    if(!t?.closest(p[k],p[k+1],p[k+2],look+.01))return false
+    const n=[t.nx,t.ny,t.nz],at=[p[k]-t.dx,p[k+1]-t.dy,p[k+2]-t.dz]
+    const wide=Math.hypot(n[0],n[2])||1,side=[n[2]/wide,0,-n[0]/wide]
+    const up=[n[1]*side[2],n[2]*side[0]-n[0]*side[2],-n[1]*side[0]]
+    return [side,up].every(d=>[-inset,inset].every(s=>
+      first(...at.map((v,c)=>v+s*d[c]+.0005*n[c]),{nx:n[0],ny:n[1],nz:n[2]},look)<look))
+  }
 
   // Cloth that nobody can see lies on the skin. It cannot show in the folds
   // of an armpit then. Keep a margin around every opening of the coat.
@@ -573,6 +587,24 @@ export function clearCovered(p,of,trees,margin,skip,half){
       p[k]+=t.nx*d;p[k+1]+=t.ny*d;p[k+2]+=t.nz*d
     })
   }
+}
+
+// Lined cloth moves as a whole. Share a push evenly instead of creasing where
+// it is strongest, and leave out what lies out of sight.
+export function evenPush(before,p,{of,edges},skip,passes){
+  const n=of.length,push=new Float32Array(3*n),sum=new Float32Array(3*n),count=new Float32Array(n)
+  for(let i=0;i<n;i++)if(of[i]===i&&!skip(i))for(let c=0;c<3;c++)push[3*i+c]=p[3*i+c]-before[3*i+c]
+  while(passes--){
+    sum.set(push);count.fill(1)
+    for(let k=0;k<edges.length;k+=2){
+      const i=edges[k],j=edges[k+1]
+      if(skip(i)||skip(j))continue
+      count[i]++;count[j]++
+      for(let c=0;c<3;c++){sum[3*i+c]+=push[3*j+c];sum[3*j+c]+=push[3*i+c]}
+    }
+    for(let i=0;i<n;i++)for(let c=0;c<3;c++)push[3*i+c]=sum[3*i+c]/count[i]
+  }
+  for(let i=0;i<n;i++)if(!skip(of[i]))for(let c=0;c<3;c++)p[3*i+c]=before[3*i+c]+push[3*of[i]+c]
 }
 
 // Stiff cloth bridges a waistband or a cuff below it. Spread each push over

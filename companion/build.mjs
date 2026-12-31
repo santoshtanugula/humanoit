@@ -60,7 +60,7 @@ const sources=[
 const entries=['companion/unpack.mjs','mcp/server.mjs','services/package-convert.mjs','services/character-body/index.mjs','services/character-head/archive.mjs',
   'services/character-tools/archive.mjs','services/projects.mjs']
 const bundledSources=new Set([...entries,'services/humanoit-home.mjs','services/decoder-catalog.mjs','services/metahuman-decoder/pins.json','src/platform/hairstyles.js','services/anatomy-source.mjs','companion/ports.mjs','mcp/bridge.mjs','mcp/paired-editor.mjs','mcp/discovery.mjs','src/automation/protocol.js',
-  'src/clothing/shader-settings.js','src/clothing/shirt-settings.js','src/clothing/jacket-settings.js','src/clothing/stored-maps.js',
+  'src/clothing/shader-settings.js','src/clothing/shirt-settings.js','src/clothing/jacket-settings.js','src/clothing/tie-settings.js','src/clothing/stored-maps.js',
   'src/clothing/texture-budget.js','src/platform/image-header.js','src/automation/garment-maps-protocol.js','src/automation/sewing-protocol.js',
   'src/automation/garment-fit-protocol.js','src/automation/garment-capture-protocol.js',
   'src/automation/garment-import-protocol.js','src/automation/garment-bake-protocol.js',

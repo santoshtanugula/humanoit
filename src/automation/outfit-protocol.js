@@ -2,6 +2,7 @@ import {z} from 'zod'
 import {shaderOptions} from '../clothing/shader-settings.js'
 import {shirtRanges} from '../clothing/shirt-settings.js'
 import {jacketRanges} from '../clothing/jacket-settings.js'
+import {tieRanges} from '../clothing/tie-settings.js'
 
 export const shader=z.enum(shaderOptions.map(([id])=>id))
 
@@ -66,6 +67,8 @@ const pattern=z.strictObject({
     .describe('Cut settings of the dress shirt preset in mm. Keep them so the panels stay arranged on the wearer.'),
   jacket:z.strictObject({...cut(jacketRanges),vent:z.boolean()}).optional()
     .describe('Cut settings of the suit jacket preset in mm, and whether the back has a vent. Keep them so the panels stay arranged and the lapels turned.'),
+  tie:z.strictObject(cut(tieRanges)).optional()
+    .describe('Cut settings of the tie preset in mm. Keep them so the knot stays tied and the shirt collar opens around it.'),
   tacks:z.array(tack).max(512).optional().describe('Join two cloth points on or inside their panels in draft mm. Place layers close in 3D. Edge and pleat marks snap to mesh samples.'),
   block:z.literal('knife').optional(),pleats:pleats.optional()
 })
@@ -101,7 +104,7 @@ export const commands={
     outputSchema:outfit.extend({presets:z.array(preset).max(256),details:details.optional()}),readOnly:true
   },
   humanoit_wear_garment:{
-    description:'Add one included preset to the outfit as a new layer. dressShirt and suitJacket are sewn patterns cut to the current body, editable through humanoit_read_pattern. Conflicting alternatives may be hidden. Requires control. Undoable.',
+    description:'Add one included preset to the outfit as a new layer. dressShirt, suitJacket and necktie are sewn patterns cut to the current body, editable through humanoit_read_pattern. Conflicting alternatives may be hidden. Requires control. Undoable.',
     inputSchema:z.strictObject({version,preset:id}),
     outputSchema:outfit.extend({added:id})
   },
